@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plan maison 3D</title>
+<meta name="claude:search" content="Application pour dessiner le plan d'un logement et le voir en 3D. On ajoute chaque pièce avec ses mesures intérieures, on pose portes, fenêtres et escaliers à la main ou automatiquement, puis on visite le résultat en 3D avec le choix des couleurs, des matériaux et des meubles. Éditeur de plan 2D sur fond quadrillé et vue 3D réaliste, comme un logiciel d'aménagement intérieur ou d'architecture.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400..750&display=swap">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top">
+  <button id="plans" class="name" aria-label="Mes plans"><span id="pname">Plan</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+  <button id="undo" class="ic" aria-label="Annuler"></button><button id="redo" class="ic" aria-label="Rétablir"></button>
+  <span class="sp"></span>
+  <div class="seg main" role="tablist"><button id="m2" role="tab">Plan</button><button id="m3" role="tab">3D</button></div>
+  <claude-share class="wide" hidden></claude-share>
+</header>
+<main id="stage" class="is2">
+  <canvas id="c2" aria-label="Plan 2D"></canvas>
+  <canvas id="c3" tabindex="0" aria-label="Vue 3D"></canvas>
+  <div id="levels" class="float"></div>
+  <div id="view3" class="float"><div class="seg"><button id="vm">Maquette</button><button id="vv">Visite</button></div></div>
+  <div id="jump"></div>
+  <div id="zoom" class="float"><button class="ic" id="zin" aria-label="Zoomer"></button><button class="ic" id="zout" aria-label="Dézoomer"></button><button class="ic" id="zfit" aria-label="Recentrer"></button></div>
+  <div id="joy" aria-hidden="true"><i></i></div>
+  <div id="hud" aria-live="polite"></div>
+  <div id="fab"></div>
+  <p id="hint" role="status"></p>
+  <div id="polybar" class="float"><button id="pok" class="cta">Fermer la forme</button><button id="pno">Annuler</button></div>
+  <div id="load"><b>Construction de la 3D…</b></div>
+  <nav id="tools"></nav>
+  <aside id="panel" aria-label="Réglages"></aside>
+</main>
+<dialog id="dlg"></dialog>
+<script src="vendor/polygon-clipping.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
