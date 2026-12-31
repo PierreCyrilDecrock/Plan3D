@@ -36,7 +36,9 @@ function cleanPlan(p) {
   });
   if (!levels.length) return null;
   const out = { v: p.v >= 2 ? 2 : 1, id: id(p.id), name: text(p.name, 'Plan importé'), t: num(p.t, 0, Date.now(), Date.now()), ext: num(p.ext, .05, 1, .2), int: num(p.int, .03, .5, .1), facade: mat(p.facade, { m: 'peinture', c: '#efece5' }), levels };
-  if (own(STYLES, p.style)) out.style = p.style; return out;
+  if (own(STYLES, p.style)) out.style = p.style;
+  if (typeof p.of === 'string' && /^[a-z0-9]{3,16}$/i.test(p.of)) out.of = p.of; // plan d'origine d'une variante
+  const prix = Object.entries(p.prix && typeof p.prix === 'object' ? p.prix : {}).filter(([k, v]) => /^[a-z]+(\.[a-z0-9]+)?$/i.test(k) && Number.isFinite(v) && v > 0 && v < 1e7); if (prix.length) out.prix = Object.fromEntries(prix.slice(0, 300)); return out;
 }
 
 const strip = ({ dirty, example, ...p }) => p;

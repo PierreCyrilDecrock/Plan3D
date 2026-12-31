@@ -1,7 +1,7 @@
 // Ouverture hors ligne : le réseau d'abord (toujours la dernière version), la copie locale sinon.
 const CACHE = 'plan3d-1';
 const FILES = ['./', 'css/app.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
-  ...['auto', 'backup', 'check', 'furniture', 'main', 'materials', 'model', 'plan2d', 'scene3d', 'sprites'].map(f => `js/${f}.js`),
+  ...['auto', 'backup', 'check', 'dossier', 'furniture', 'main', 'materials', 'model', 'pdf', 'plan2d', 'quantities', 'scene3d', 'sprites'].map(f => `js/${f}.js`),
   ...['BufferGeometryUtils', 'CopyShader', 'EffectComposer', 'GTAOPass', 'GTAOShader', 'MaskPass', 'OrbitControls', 'OutputPass', 'OutputShader', 'Pass', 'PoissonDenoiseShader', 'RenderPass', 'RoomEnvironment', 'ShaderPass', 'SimplexNoise', 'polygon-clipping', 'three.core.min', 'three.module.min'].map(f => `vendor/${f}.js`), 'vendor/hanken-grotesk.woff2'];
 
 addEventListener('install', e => { skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
