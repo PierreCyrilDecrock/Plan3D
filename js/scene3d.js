@@ -49,7 +49,7 @@ export class Scene3D {
     const o = this.orbit = new OrbitControls(this.cam, canvas); o.enableDamping = true; o.dampingFactor = .12; o.maxPolarAngle = PI * .47; o.minDistance = 2; o.maxDistance = 70; o.screenSpacePanning = false; o.zoomToCursor = true; o.addEventListener('change', () => this.touch());
     const mk = s => { const l = new T.DirectionalLight('#fff', 1); l.castShadow = true; l.shadow.mapSize.set(s, s); l.shadow.bias = -.0004; l.shadow.normalBias = .02; l.shadow.radius = 2; this.scene.add(l, l.target); return l; };
     this.sun = mk(this.mobile ? 2048 : 4096); this.sky = mk(1024); this.hemi = new T.HemisphereLight('#f4f6ff', '#cbbfae', .5); this.scene.add(this.hemi);
-    this.lamps = []; this.root = new T.Group(); this.scene.add(this.root);
+    this.lamps = []; this.warmed = new Set(); this.ready = new Set(); this.root = new T.Group(); this.scene.add(this.root);
     this.dome = new T.Mesh(new T.SphereGeometry(1, 48, 24), new T.ShaderMaterial({ ...SKY, side: T.BackSide, depthWrite: false, uniforms: { top: { value: new T.Color() }, hor: { value: new T.Color() }, sun: { value: new T.Vector3() }, sunC: { value: new T.Color() }, day: { value: 1 } } })); this.dome.frustumCulled = false; this.dome.renderOrder = -1; this.dome.userData.noAO = true; this.scene.add(this.dome);
     this.studio = new T.Mesh(new T.CircleGeometry(150, 48).rotateX(-PI / 2), new T.ShadowMaterial({ opacity: .28 })); this.studio.receiveShadow = true; this.studio.position.y = -.155; this.scene.add(this.studio);
     this.lawn = null; this.sel = null; this.mode = 'maquette'; this.hour = 14; this.cut = true; this.n = 0; this.max = this.mobile ? 48 : 72;
@@ -84,7 +84,7 @@ export class Scene3D {
     }
     if (this.lawn) { this.scene.remove(this.lawn); this.lawn = null; }
     if (visit) { this.lawn = new T.Mesh(new T.CircleGeometry(120, 64).rotateX(-PI / 2), material('gazon', '#71805a')); const p = this.lawn.geometry.attributes.position, u = this.lawn.geometry.attributes.uv; for (let k = 0; k < p.count; k++) u.setXY(k, p.getX(k), p.getZ(k)); this.lawn.position.y = -.12; this.lawn.receiveShadow = true; this.scene.add(this.lawn); }
-    this.studio.visible = !visit; this.dome.visible = visit; const b = bbox(G.flatMap(d => d.box ? [[d.box[0], d.box[1]], [d.box[2], d.box[3]]] : [])); this.box = b[0] < 1e8 ? b : [-3, -3, 3, 3]; this.top = E[last] + plan.levels[last].h; this.light(); this.updateCut(true); this.select(this.sel); this.shadows(); this.touch();
+    this.studio.visible = !visit; this.dome.visible = visit; const b = bbox(G.flatMap(d => d.box ? [[d.box[0], d.box[1]], [d.box[2], d.box[3]]] : [])); this.box = b[0] < 1e8 ? b : [-3, -3, 3, 3]; this.top = E[last] + plan.levels[last].h; this.light(); this.updateCut(true); this.select(this.sel); this.shadows(); this.touch(); this.warming = this.warm();
   }
   walls(plan, lv, D, li, g, mesh, lid) {
     const H = lv.h, grp = new Map(), G = s => { let q = grp.get(s.k); if (!q) { q = { s, g: new T.Group(), b: new Map() }; g.add(q.g); grp.set(s.k, q); if (s.kind === 'ext' && li === this.active) this.segs.push(q); } return q; };
@@ -122,7 +122,7 @@ export class Scene3D {
   collide(D, i) { const out = []; for (const poly of D.foot) for (const r of poly) for (let k = 0; k + 1 < r.length; k++) { const A = r[k], B = r[k + 1], L = dist(A, B); if (L < .01) continue; const u = [(B[0] - A[0]) / L, (B[1] - A[1]) / L], hs = D.opens.filter(o => o.o.s < .1 && abs(o.n[0] * u[0] + o.n[1] * u[1]) < .05 && abs((o.x - A[0]) * u[1] - (o.y - A[1]) * u[0]) < o.t / 2 + .03).map(o => { const c = (o.x - A[0]) * u[0] + (o.y - A[1]) * u[1]; return [c - o.w / 2, c + o.w / 2]; }).filter(h => h[1] > 0 && h[0] < L).sort((a, b) => a[0] - b[0]); let s = 0; const put = (a, b) => b - a > .01 && out.push([[A[0] + u[0] * a, A[1] + u[1] * a], [A[0] + u[0] * b, A[1] + u[1] * b]]); for (const h of hs) { put(s, h[0]); s = max(s, h[1]); } put(s, L); } this.col[i] = out; }
 
   /* ================= lumière ================= */
-  setHour(h) { this.hour = h; this.light(); this.shadows(); this.touch(); }
+  setHour(h) { this.hour = h; this.light(); this.sunShadow(); this.touch(); } // seul le soleil bouge : les ombres des lampes restent valables
   light() {
     const h = this.hour, visit = this.mode === 'visite', t = (h - 6.5) / 14, el = sin(max(0, min(1, t)) * PI) * 1.02, day = this.day = T.MathUtils.smoothstep(el, .02, .45), az = -.5 + t * 3.4 - PI * .1, low = 1 - T.MathUtils.smoothstep(el, .1, .75);
     const e = max(el * .98, .16); this.sunDir = new T.Vector3(cos(az) * cos(e), sin(e), sin(az) * cos(e)); const warm = new T.Color('#fff4e2').lerp(new T.Color('#ffb067'), low);
@@ -136,12 +136,38 @@ export class Scene3D {
   aim(l, d) { l.position.copy(this.C).addScaledVector(d, this.R * 2 + 4); l.updateMatrixWorld(); }
   base(live) { const a = this.amb; this.sky.intensity = live ? 0 : a.s * 1.15; this.sky.visible = !live && a.s > .02; this.scene.environmentIntensity = a.e; this.hemi.intensity = a.h * (live ? 1.35 : 1); }
   setLamps() { // lampes allumées le soir, ombres calculées une seule fois
-    const on = 1 - this.day; const visit = this.mode === 'visite', want = on > .3 ? (this.mobile ? 5 : 7) : 0; for (const m of lampMaterials()) m.emissiveIntensity = .3 + on * 2.6;
+    const on = 1 - this.day; const visit = this.mode === 'visite', cap = this.mobile ? 5 : 7; for (const m of lampMaterials()) m.emissiveIntensity = .3 + on * 2.6;
     const lights = [], ref = visit ? this.cam.position : this.C; for (const { o, it, lv, li } of this.items.values()) { if (!visit && li !== this.active) continue; o.updateWorldMatrix(true, false); const room = lv.rooms.find(r => inPoly(r.p, it.x, it.y)); for (const [x, y, z, p] of o.userData.lights || []) { const v = new T.Vector3(x, y, z).applyMatrix4(o.matrixWorld); lights.push({ p, v, room, d: v.distanceTo(ref) - p * 2 }); } }
-    lights.sort((a, b) => b.p - a.p); const seen = new Set(); for (const q of lights) { if (seen.has(q.room)) q.d += visit ? 3 : 40; seen.add(q.room); } lights.sort((a, b) => a.d - b.d); const use = lights.slice(0, want); // d'abord une lampe par pièce, les plus proches
-    while (this.lamps.length > use.length) { const l = this.lamps.pop(); this.scene.remove(l); l.dispose(); } while (this.lamps.length < use.length) { const l = new T.PointLight('#ffd3a1', 1, 14, 1.7); l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -.004; l.shadow.normalBias = .03; l.shadow.radius = 3; l.shadow.camera.near = .06; this.scene.add(l); this.lamps.push(l); }
-    use.forEach((q, i) => { const l = this.lamps[i]; l.position.copy(q.v); l.intensity = q.p * (visit ? 8 : 12) * on; l.shadow.autoUpdate = false; l.shadow.needsUpdate = true; }); this.lampRef = ref.clone();
+    lights.sort((a, b) => b.p - a.p); const seen = new Set(); for (const q of lights) { if (seen.has(q.room)) q.d += visit ? 3 : 40; seen.add(q.room); } lights.sort((a, b) => a.d - b.d); const n = this.lampN = min(cap, lights.length), use = on > .3 && this.warmed.has(this.mode + n) ? lights.slice(0, n) : []; // d'abord une lampe par pièce, les plus proches
+    while (this.lamps.length > use.length) { const l = this.lamps.pop(); this.scene.remove(l); l.dispose(); } while (this.lamps.length < use.length) { const l = this.lamp(); this.scene.add(l); this.lamps.push(l); }
+    this.lampK = (visit ? 8 : 12) * on; use.forEach((q, i) => { const l = this.lamps[i], u = l.userData; if (u.p && l.position.equals(q.v)) { u.next = null; u.p = q.p; l.intensity = q.p * this.lampK; } else { u.next = q; if (u.p) l.intensity = u.p * this.lampK; } }); this.lampRef = ref.clone();
   }
+  lamp() { const l = new T.PointLight('#ffd3a1', 0, 14, 1.7); l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -.004; l.shadow.normalBias = .03; l.shadow.radius = 3; l.shadow.camera.near = .06; l.shadow.autoUpdate = false; l.shadow.needsUpdate = false; return l; }
+  nextLamp() { // une seule lampe posée par image : son ombre redessine la scène six fois
+    const l = this.lamps.find(l => l.userData.next); if (!l) return false; const u = l.userData, q = u.next; u.next = null; u.p = q.p; l.position.copy(q.v); l.intensity = q.p * this.lampK; l.shadow.needsUpdate = this.r.shadowMap.needsUpdate = true; return this.lamps.some(l => l.userData.next);
+  }
+  /* Les shaders dépendent du nombre de lumières. On prépare d'avance, en arrière-plan, ceux du jour, du soir et de la nuit : sinon l'image se fige quand les lampes s'allument.
+     La carte graphique ne finit ce travail qu'au premier dessin : chaque shader est donc aussi dessiné une fois, un par un, dans une image minuscule. */
+  async warm() {
+    const id = this.warmId = (this.warmId || 0) + 1, wait = ms => new Promise(r => setTimeout(r, ms)), stale = () => id !== this.warmId; await wait(300); if (stale()) return;
+    const r = this.r, n = this.lampN, key = this.mode + n, lamps = Array.from({ length: n }, () => this.lamp()), lights = [this.sun, this.sky, this.hemi, ...lamps], L = 7, cam = this.cam.clone(); cam.layers.set(L);
+    const rt = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType, samples: this.comp.renderTarget1.samples });
+    const gl = r.getContext(), drawn = async () => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); do await wait(16); while (f && !stale() && gl.clientWaitSync(f, 0, 0) === gl.TIMEOUT_EXPIRED); gl.deleteSync(f); }; // laisse les images affichées passer entre deux
+    const using = ([sun, sky, on], fn) => { // applique un éclairage le temps d'un appel, sans toucher à l'image affichée
+      const { sun: a, sky: b } = this, was = [a.visible, b.visible], old = r.getRenderTarget(), sh = r.shadowMap.needsUpdate; a.visible = !!sun; b.visible = !!sky; this.scene.remove(...this.lamps); if (on) this.scene.add(...lamps); for (const l of lights) l.layers.enable(L); r.shadowMap.needsUpdate = false; r.setRenderTarget(rt);
+      try { fn(); } finally { r.setRenderTarget(old); r.shadowMap.needsUpdate = sh; for (const l of lights) l.layers.disable(L); this.scene.remove(...lamps); if (this.lamps.length) this.scene.add(...this.lamps); [a.visible, b.visible] = was; }
+    };
+    try {
+      for (const v of [[1, 0, 0], [1, 1, 0], [1, 0, 1], [1, 1, 1], [0, 0, 1]]) {
+        if (v[2] && !n) continue; const todo = new Map();
+        using(v, () => { r.compile(this.scene, this.cam); this.scene.traverseVisible(m => { if (!m.isMesh) return; const k = [r.properties.get(m.material).currentProgram?.id, m.material.transparent, m.material.side].join(); if (!this.ready.has(k)) todo.set(k, m); }); });
+        do { await wait(30); if (stale()) return; } while (!r.info.programs.every(p => p.isReady()));
+        for (const [k, m] of todo) { using(v, () => { const f = m.frustumCulled; m.frustumCulled = false; m.layers.enable(L); try { r.render(this.scene, cam); } finally { m.layers.disable(L); m.frustumCulled = f; } }); await drawn(); if (stale()) return; this.ready.add(k); }
+      }
+    } catch (e) { console.warn('shaders', e); /* au pire, préparation au premier affichage */ } finally { rt.dispose(); }
+    if (!this.warmed.has(key)) { this.warmed.add(key); this.setLamps(); this.touch(); }
+  }
+  sunShadow() { this.sun.shadow.needsUpdate = this.r.shadowMap.needsUpdate = true; }
   shadows() { this.sun.shadow.needsUpdate = true; this.sky.shadow.needsUpdate = true; this.r.shadowMap.needsUpdate = true; for (const l of this.lamps) l.shadow.needsUpdate = true; }
 
   /* ================= boucle ================= */
@@ -153,12 +179,12 @@ export class Scene3D {
   }
   frame(now = 0) {
     if (this.n > this.max) return; const live = this.dirty; this.dirty = false;
-    if (live) { this.moved = now; this.updateCut(); if (this.lamps.length && this.mode === 'visite' && this.lampRef.distanceTo(this.cam.position) > 1.5) { this.setLamps(); this.r.shadowMap.needsUpdate = true; } this.cam.clearViewOffset(); this.aim(this.sun, this.sunDir); this.base(1); if (this.ref) this.shadows(); this.ref = false; this.n = 1; this.acc.w = 1; this.ao.enabled = !this.slow; const t0 = performance.now(); this.comp.render(); const d = now - (this.pt || 0); if (d < 200) this.ms = this.ms * .9 + d * .1; if (this.ms > 36) this.slow = true; this.pt = now; void t0; return; }
+    if (live) { this.moved = now; this.updateCut(); if (this.lamps.length && this.mode === 'visite' && this.lampRef.distanceTo(this.cam.position) > 1.5) this.setLamps(); this.cam.clearViewOffset(); this.aim(this.sun, this.sunDir); this.base(1); if (this.ref) this.sunShadow(); this.ref = false; const more = this.nextLamp(); this.n = 1; this.acc.w = 1; this.ao.enabled = !this.slow; const t0 = performance.now(); this.comp.render(); const d = now - (this.pt || 0); if (d < 200) this.ms = this.ms * .9 + d * .1; if (this.ms > 36) this.slow = true; this.pt = now; void t0; if (more) this.dirty = true; return; }
     if (now - this.moved < 160 && now) return; // laisse la caméra se poser
     this.ao.enabled = true; const i = this.n++; this.ao.gtaoMaterial.uniforms.tNoise.value = this.noises[i % this.noises.length]; const h = (k, b) => { let f = 1, r = 0; while (k > 0) { f /= b; r += f * (k % b); k = Math.floor(k / b); } return r; }, a = h(i, 2), b = h(i, 3), c = h(i, 5), d = h(i, 7); const w = this.W, H = this.Hh; this.cam.setViewOffset(w, H, a - .5, b - .5, w, H);
     const s = this.sunDir.clone(), sp = .022; s.x += (c - .5) * sp * 2; s.y += (d - .5) * sp; s.z += (a - .5) * sp * 2; this.aim(this.sun, s.normalize()); const y = Math.sqrt(1 - b * .93), q = Math.sqrt(1 - y * y), f = c * PI * 2 + i * 2.4; this.aim(this.sky, new T.Vector3(cos(f) * q, y, sin(f) * q)); this.base(0); this.sun.shadow.needsUpdate = this.sky.shadow.needsUpdate = this.r.shadowMap.needsUpdate = true; this.ref = true; this.acc.w = 1 / (i + 3); this.comp.render();
   }
-  async photo() { while (this.n <= this.max) { this.frame(0); if (this.n % 6 === 0) await new Promise(r => setTimeout(r)); } this.comp.render(); return new Promise(r => this.canvas.toBlob(r, 'image/jpeg', .93)); }
+  async photo() { await this.warming; while (this.n <= this.max) { this.frame(0); if (this.n % 6 === 0) await new Promise(r => setTimeout(r)); } this.comp.render(); return new Promise(r => this.canvas.toBlob(r, 'image/jpeg', .93)); }
 
   /* ================= caméra ================= */
   updateCut(force) { if (this.mode === 'visite') return; const d = this.cam.position.clone().sub(this.orbit.target); d.y = 0; const steep = d.length() < .15 * this.cam.position.distanceTo(this.orbit.target); d.normalize(); for (const q of this.segs) { const v = this.cut && !steep && q.s.n[0] * d.x + q.s.n[1] * d.z > .3; if (v === q.hid && !force) continue; q.hid = v; for (const g of [q.g, ...(q.att || [])]) g.traverse(m => { if (!m.isMesh) return; m.userData.mat ||= m.material; m.material = v ? HID : m.userData.mat; m.userData.hid = v; }); } }
