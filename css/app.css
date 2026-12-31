@@ -1,3 +1,4 @@
+@font-face{font-family:"Hanken Grotesk";font-weight:100 900;font-display:swap;src:url(../vendor/hanken-grotesk.woff2) format("woff2")}
 :root{color-scheme:light dark;--paper:light-dark(#fff,#17191a);--ui:light-dark(#fff,#202324);--ui2:light-dark(#f1f1ee,#2c3031);--ink:light-dark(#16191a,#f0f0ec);--mut:light-dark(#5f6566,#a9afae);--line:light-dark(#dcdcd7,#3a3f40);--acc:light-dark(#2447e6,#8ea4ff);--onacc:light-dark(#fff,#10142a);--warn:light-dark(#c8371d,#ff8a70);--cta:#ffd800;--onc:#16191a;--grid:light-dark(#efefeb,#212425);--grid2:light-dark(#dcdcd6,#2f3334);--wall:light-dark(#16191a,#e9e8e2);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -66,3 +67,5 @@ canvas#c2,canvas#c3{left:92px;width:calc(100% - 420px);height:100%}#levels{left:
 @media(max-height:560px) and (max-width:899px){#panel{max-height:62%}}
 @media(prefers-reduced-motion:reduce){#hint{transition:none}}
 @media(pointer:fine) and (hover:hover){.visit #joy,.visit.sheet #joy{display:none}}
+dialog h2{margin:24px 0 4px;font-size:18px;font-weight:680}dialog .note{margin:0;font-size:14px}dialog ol{margin:0 0 16px;padding-left:22px;font-size:16px}dialog li{margin:7px 0}
+label.btn{cursor:pointer;position:relative}label.btn input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}label.btn:focus-within{outline:3px solid var(--acc)}
